@@ -1,0 +1,21 @@
+# Build outputs
+**/bin/
+**/obj/
+dist/
+
+# External upstream clones (used separately for upstream PRs, never pushed here)
+upstream/
+
+# IDE & OS files
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.DotSettings.user
+.DS_Store
+Thumbs.db
+
+# Python cache
+__pycache__/
+*.py[cod]
