@@ -16,7 +16,7 @@ import zlib
 sys.stdout.reconfigure(encoding="utf-8")
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 
 
 def make_png_256(path: str):

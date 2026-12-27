@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 (2026-12-27)
+
+- Removed dynamic `Assembly.LoadFrom` external DLL loading and `AppDomain.AssemblyLoad` hooks from `Plugin.cs`.
+- Added `ModL10nRegistry.Register(...)` in `ModL10n.Core` so standalone external adapters can register cleanly as standard BepInEx plugins.
+- Synced assembly version metadata to `1.0.2` and added AI-assisted development disclosure in README and assembly metadata.
+
 ## 1.0.1 (2026-12-27)
 
 - Fixed an IL2CPP `GameDataBlockBase<T>.GetBlock` initialization issue where booster effect/condition names and descriptions fell back to English.

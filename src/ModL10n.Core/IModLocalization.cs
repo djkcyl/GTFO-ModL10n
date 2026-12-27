@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using BepInEx.Logging;
 using HarmonyLib;
 
 namespace ModL10n.Core;
 
-// Standard contract implemented by every mod localization adapter (built-in or external DLL).
+// Standard contract implemented by every mod localization adapter (built-in or registered via ModL10nRegistry).
 public interface IModLocalization
 {
     // Unique identifier matching the target BepInEx plugin GUID (e.g. "mirr.Boosters").
@@ -64,5 +65,26 @@ public sealed class ModL10nContext
             Log?.LogWarning($"[{Catalog.ModId}] patch {target.DeclaringType?.FullName}.{target.Name} failed: {e.Message}");
             return 0;
         }
+    }
+}
+
+// Standard BepInEx-friendly registry for standalone external adapter plugins.
+// External plugins depend on "A60.GTFO.ModL10n" and call ModL10nRegistry.Register(adapter)
+// inside their own BasePlugin.Load().
+public static class ModL10nRegistry
+{
+    private static readonly List<IModLocalization> _adapters = new();
+    private static readonly HashSet<string> _ids = new(StringComparer.OrdinalIgnoreCase);
+
+    public static event Action<IModLocalization> AdapterRegistered;
+
+    public static IReadOnlyList<IModLocalization> Registered => _adapters;
+
+    public static void Register(IModLocalization adapter)
+    {
+        if (adapter == null || string.IsNullOrWhiteSpace(adapter.Id)) return;
+        if (!_ids.Add(adapter.Id)) return;
+        _adapters.Add(adapter);
+        AdapterRegistered?.Invoke(adapter);
     }
 }

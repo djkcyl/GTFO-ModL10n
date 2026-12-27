@@ -4,10 +4,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using BepInEx;
-using BepInEx.Logging;
 using BepInEx.Unity.IL2CPP;
 using HarmonyLib;
 using ModL10n.Core;
+using ModL10n.Plugin.Adapters.MirrBoosters;
 
 namespace ModL10n.Plugin;
 
@@ -19,13 +19,12 @@ public sealed class Plugin : BasePlugin
 {
     public const string Guid = "A60.GTFO.ModL10n";
     public const string Name = "GTFO-ModL10n";
-    public const string Version = "1.0.1";
+    public const string Version = "1.0.2";
 
     private GlobalConfig _config;
     private SettingsL10nRegistry _settings;
     private Harmony _coreHarmony;
     private string _overridesDir;
-    private readonly Dictionary<string, List<IModLocalization>> _pendingByAssembly = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _activated = new(StringComparer.OrdinalIgnoreCase);
 
     public override void Load()
@@ -40,52 +39,41 @@ public sealed class Plugin : BasePlugin
         _settings = new SettingsL10nRegistry();
         _settings.EnsurePatched(_coreHarmony);
 
-        var adapters = DiscoverAdapters();
-        var loadedAssemblies = AppDomain.CurrentDomain.GetAssemblies();
+        // Register built-in adapters and listen for external BepInEx plugins registering via ModL10nRegistry.
+        var adapters = new List<IModLocalization>
+        {
+            new BoostersAdapter(),
+        };
+        foreach (var ext in ModL10nRegistry.Registered)
+            adapters.Add(ext);
 
         int activeCount = 0;
         foreach (var adapter in adapters)
         {
-            if (_config.IsDisabled(adapter.Id))
-            {
-                Log.LogInfo($"Adapter [{adapter.Id}] disabled in config; skipped.");
-                continue;
-            }
-
-            var targetAsm = loadedAssemblies.FirstOrDefault(a =>
-                string.Equals(a.GetName().Name, adapter.TargetAssemblyName, StringComparison.OrdinalIgnoreCase));
-
-            if (targetAsm != null)
-            {
-                if (Activate(adapter, targetAsm)) activeCount++;
-            }
-            else
-            {
-                if (!_pendingByAssembly.TryGetValue(adapter.TargetAssemblyName, out var list))
-                    _pendingByAssembly[adapter.TargetAssemblyName] = list = new List<IModLocalization>();
-                list.Add(adapter);
-            }
+            if (TryActivate(adapter)) activeCount++;
         }
 
-        if (_pendingByAssembly.Count > 0)
-            AppDomain.CurrentDomain.AssemblyLoad += OnAssemblyLoaded;
+        ModL10nRegistry.AdapterRegistered += adapter => TryActivate(adapter);
 
-        Log.LogInfo($"{Name} {Version} loaded: {activeCount}/{adapters.Count} adapters active (language={_config.LanguageMode}, pending={_pendingByAssembly.Values.Sum(l => l.Count)}).");
+        Log.LogInfo($"{Name} {Version} loaded: {activeCount}/{adapters.Count} adapters active (language={_config.LanguageMode}).");
     }
 
-    private void OnAssemblyLoaded(object sender, AssemblyLoadEventArgs args)
+    private bool TryActivate(IModLocalization adapter)
     {
-        string name = args?.LoadedAssembly?.GetName()?.Name;
-        if (string.IsNullOrEmpty(name)) return;
-        if (!_pendingByAssembly.TryGetValue(name, out var list)) return;
+        if (adapter == null || string.IsNullOrWhiteSpace(adapter.Id)) return false;
 
-        foreach (var adapter in list.ToList())
-            Activate(adapter, args.LoadedAssembly);
-    }
+        if (_config.IsDisabled(adapter.Id))
+        {
+            Log.LogInfo($"Adapter [{adapter.Id}] disabled in config; skipped.");
+            return false;
+        }
 
-    private bool Activate(IModLocalization adapter, Assembly targetAsm)
-    {
+        var targetAsm = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a =>
+            string.Equals(a.GetName().Name, adapter.TargetAssemblyName, StringComparison.OrdinalIgnoreCase));
+
+        if (targetAsm == null) return false;
         if (!_activated.Add(adapter.Id)) return false;
+
         try
         {
             if (adapter.IsAlreadyLocalized(targetAsm))
@@ -108,52 +96,5 @@ public sealed class Plugin : BasePlugin
             Log.LogError($"[{adapter.DisplayName}] adapter failed: {e}");
             return false;
         }
-    }
-
-    private List<IModLocalization> DiscoverAdapters()
-    {
-        var result = new List<IModLocalization>();
-        var assemblies = new List<Assembly> { typeof(Plugin).Assembly };
-
-        // Also scan optional drop-in external adapter DLLs in <pluginDir>/adapters/*.dll
-        try
-        {
-            string pluginDir = Path.GetDirectoryName(typeof(Plugin).Assembly.Location);
-            string adaptersDir = !string.IsNullOrEmpty(pluginDir) ? Path.Combine(pluginDir, "adapters") : null;
-            if (!string.IsNullOrEmpty(adaptersDir) && Directory.Exists(adaptersDir))
-            {
-                foreach (string dll in Directory.GetFiles(adaptersDir, "*.dll"))
-                {
-                    try { assemblies.Add(Assembly.LoadFrom(dll)); }
-                    catch (Exception e) { Log.LogWarning($"Failed to load external adapter {Path.GetFileName(dll)}: {e.Message}"); }
-                }
-            }
-        }
-        catch (Exception e)
-        {
-            Log.LogWarning($"External adapter scan error: {e.Message}");
-        }
-
-        foreach (var asm in assemblies)
-        {
-            Type[] types;
-            try { types = asm.GetTypes(); }
-            catch (ReflectionTypeLoadException ex) { types = ex.Types.Where(t => t != null).ToArray(); }
-            catch { continue; }
-
-            foreach (var t in types)
-            {
-                if (t.IsAbstract || t.IsInterface || !typeof(IModLocalization).IsAssignableFrom(t)) continue;
-                try
-                {
-                    if (Activator.CreateInstance(t) is IModLocalization inst) result.Add(inst);
-                }
-                catch (Exception e)
-                {
-                    Log.LogWarning($"Failed to instantiate adapter {t.FullName}: {e.Message}");
-                }
-            }
-        }
-        return result;
     }
 }

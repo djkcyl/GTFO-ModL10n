@@ -13,7 +13,7 @@ Universal multi-mod localization framework for **GTFO** (BepInEx 6 IL2CPP) — a
 - **Official translations first / 优先官方译文**: Reads official `TextDataBlock` and `GameData` entries at runtime (including booster effects, conditions, descriptions, headers, and categories) so terminology matches vanilla GTFO.
 - **Non-invasive & modular / 非侵入式模块化设计**: Soft-depends on supported mods; unused adapters are skipped with zero overhead, and adapters automatically stand down if a mod already ships native localization.
 - **Hot-reloadable overrides / 支持外部 JSON 热重载覆盖**: Customize any UI text, per-ID term, or per-mod language in `BepInEx/config/ModL10n/` without recompiling.
-- **Extensible adapter architecture / 易于扩展新 Mod**: Supports both built-in adapters (`src/ModL10n.Plugin/Adapters/`) and external drop-in adapter DLLs (`adapters/*.dll`).
+- **Extensible adapter architecture / 易于扩展新 Mod**: Supports both built-in adapters (`src/ModL10n.Plugin/Adapters/`) and standalone BepInEx adapter plugins via `ModL10nRegistry.Register(...)`.
 
 ---
 
@@ -52,9 +52,9 @@ Generated automatically on first launch under `BepInEx/config/ModL10n/`:
 2. Create `src/ModL10n.Plugin/Adapters/<ModName>/` containing:
    - `<ModGuid>.locales.json`: embedded 12-language dictionary (`Language -> Key -> Text`).
    - `<ModName>Adapter.cs`: implements `IModLocalization` using shared `ctx.Catalog`, `ctx.Settings`, `OfficialData`, and `ctx.TryPatch(...)`.
-3. Add `[BepInDependency("<ModGuid>", BepInDependency.DependencyFlags.SoftDependency)]` in `src/ModL10n.Plugin/Plugin.cs`, build, and package.
+3. Register the adapter in `src/ModL10n.Plugin/Plugin.cs`, add `[BepInDependency("<ModGuid>", BepInDependency.DependencyFlags.SoftDependency)]`, build, and package.
 
-*(External standalone adapters can also reference `ModL10n.Core`, implement `IModLocalization`, and drop their DLL into `<PluginDir>/adapters/`.)*
+*(External standalone BepInEx plugins can also reference `ModL10n.Core`, declare `[BepInDependency("A60.GTFO.ModL10n")]` and `[BepInDependency("<ModGuid>")]`, and call `ModL10nRegistry.Register(new YourAdapter())` inside `Load()`.)*
 
 ---
 
@@ -75,3 +75,4 @@ The Thunderstore / r2modman package is output to `dist/PlanA_Universal/A60-GTFO_
 
 - Repository: https://github.com/djkcyl/GTFO-ModL10n
 - License: MIT
+- Development note: Created with AI assistance (Google Gemini) for coding, localization tooling, and documentation, and tested in-game on GTFO.

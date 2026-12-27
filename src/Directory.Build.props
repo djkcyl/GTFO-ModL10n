@@ -5,6 +5,11 @@
     <Nullable>disable</Nullable>
     <DebugType>embedded</DebugType>
     <Deterministic>true</Deterministic>
+    <Version>1.0.2</Version>
     <BepInExDir Condition="'$(BepInExDir)' == ''">$(APPDATA)\r2modmanPlus-local\GTFO\profiles\Default\BepInEx</BepInExDir>
   </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="AI_Assisted_Creation" Value="This assembly was partially or fully created with the assistance of Generative AI (code, localization tooling, and documentation)." />
+    <AssemblyMetadata Include="AI_Model_Vendor" Value="Google" />
+  </ItemGroup>
 </Project>
